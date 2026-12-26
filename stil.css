@@ -1,0 +1,6 @@
+
+[data-testid="stMainBlockContainer"]{padding-top:3.2rem}
+[data-testid="stSidebarUserContent"]{padding-top:2.1rem}
+[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3{font-size:1.25rem;}
+h1{font-size:2.15rem!important;letter-spacing:-.035em}
+h3{font-size:1.32rem!important}

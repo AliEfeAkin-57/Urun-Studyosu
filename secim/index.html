@@ -1,0 +1,137 @@
+<!DOCTYPE html><html lang="tr"><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#182e30;font:14px system-ui}
+#pane{background:#f2f5f4;border:1px solid #dde5e3;border-radius:10px;padding:10px}
+canvas{display:block;margin:auto;max-height:360px;max-width:100%;touch-action:none;cursor:crosshair}
+#bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px}
+button{color:inherit;border:1px solid #ccd7d4;background:white;border-radius:7px;font:inherit;padding:6px 10px;cursor:pointer}
+button:hover{border-color:#0b695d}#count{margin-left:auto}
+</style>
+<div id="pane"><canvas id="c" aria-label="Ürünün çevresine bir dikdörtgen çiz"></canvas></div>
+<div id="bar"><button id="reset">Kutuyu sıfırla</button><button id="undo">Son rengi sil</button><span id="count"></span></div>
+<script>
+const c = document.querySelector('canvas'),
+    g = c.getContext('2d'),
+    im = new Image();
+let state, drag = null,
+    hsv = false,
+    imgid;
+// Seçimleri Streamlit tarafına ilet. Koordinatlar tuval boyutundan bağımsızdır.
+function send(type, extra = {}) {
+    parent.postMessage({
+        isStreamlitMessage: true,
+        type: "streamlit:" + type,
+        ...extra
+    }, "*")
+}
+
+function size() {
+    send("setFrameHeight", {
+        height: document.body.offsetHeight + 6
+    })
+}
+
+function push() {
+    send('setComponentValue', {
+        value: state,
+        dataType: 'json'
+    })
+}
+
+function paint(rect = state.rect) {
+    const w = c.width,
+        h = c.height;
+    g.drawImage(im, 0, 0, w, h);
+    let [x, y, r, b] = rect.map((v, i) => v * (i % 2 ? h : w));
+    g.fillStyle = "rgba(7,27,34,.34)";
+    g.beginPath();
+    g.rect(0, 0, w, h);
+    g.rect(x, y, r - x, b - y);
+    g.fill("evenodd");
+    g.lineWidth = Math.max(2, w / 270);
+    g.strokeStyle = "#006759";
+    g.strokeRect(x, y, r - x, b - y);
+    g.lineWidth = Math.max(1, w / 560);
+    g.strokeStyle = "white";
+    g.setLineDash([7, 6]);
+    g.strokeRect(x, y, r - x, b - y);
+    g.setLineDash([]);
+    for (let p of state.points) {
+        g.beginPath();
+        g.arc(p[0] * w, p[1] * h, Math.max(4, w / 105), 0, Math.PI * 2);
+        g.fillStyle = '#df5321';
+        g.fill();
+        g.stroke()
+    }
+    document.getElementById('count').textContent = hsv ? state.points.length + ' renk seçildi' : '';
+}
+
+function xy(e) {
+    let r = c.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height].map(v => Math.max(0, Math.min(.99999, v)))
+}
+
+function box(p) {
+    return [Math.min(p[0], drag[0]), Math.min(p[1], drag[1]), Math.max(p[0], drag[0]), Math.max(p[1], drag[1])]
+}
+c.onpointerdown = e => {
+    drag = xy(e);
+    c.setPointerCapture(e.pointerId)
+}
+c.onpointermove = e => {
+    if (drag) paint(box(xy(e)))
+}
+c.onpointercancel = () => {
+    drag = null;
+    paint()
+}
+// Sürükleme kutuyu yeniler. HSV modunda kısa tıklama renk örneği ekler.
+c.onpointerup = e => {
+    if (!drag) return;
+    const p = xy(e),
+        r = box(p);
+    drag = null;
+    if (r[2] - r[0] > .02 && r[3] - r[1] > .02) {
+        state.rect = r;
+        state.points = []
+    } else if (hsv && state.points.length < 30 && p[0] > state.rect[0] && p[0] < state.rect[2] && p[1] > state.rect[1] && p[1] < state.rect[3]) state.points.push(p);
+    paint();
+    push()
+}
+document.querySelector('#reset').onclick = () => {
+    state = {
+        rect: [.02, .02, .98, .98],
+        points: []
+    };
+    paint();
+    push()
+}
+document.querySelector('#undo').onclick = () => {
+    state.points.pop();
+    paint();
+    push()
+}
+im.onload = () => {
+    c.width = im.width;
+    c.height = im.height;
+    paint();
+    size()
+}
+window.onmessage = e => {
+    if (e.source !== parent || e.data.type !== 'streamlit:render') return;
+    const a = e.data.args;
+    hsv = a.hsv;
+    document.querySelector('#undo').hidden = !hsv;
+    if (imgid !== a.id) {
+        imgid = a.id;
+        state = a.initial;
+        im.src = a.pic
+    }
+    size()
+}
+new ResizeObserver(size).observe(document.body);
+send("componentReady", {
+    apiVersion: 1
+});
+size()
+</script></html>

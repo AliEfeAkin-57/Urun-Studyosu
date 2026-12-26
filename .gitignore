@@ -1,0 +1,31 @@
+# Python ve yerel ortamlar
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+H4_venv/
+.pytest_cache/
+# Yerel ayarlar ve anahtarlar
+.env
+.env.*
+.streamlit/secrets.toml
+*.pem
+*.key
+.vscode/
+.idea/
+# Kişisel test çıktıları, raporlar ve paketler
+h4_sonuclari/
+urunler/
+maskeler/
+URUN GORSELLERI/
+*.csv
+*.docx
+*.pdf
+*.zip
+*.rar
+*.exe
+build/
+dist/
+runtime/
+Thumbs.db
+.DS_Store
